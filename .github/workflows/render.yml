@@ -27,7 +27,13 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install playwright edge-tts numpy
+          pip install playwright edge-tts gTTS piper-tts numpy
+
+      - name: Download Piper neural voice (fallback for blocked Edge-TTS IPs)
+        run: |
+          mkdir -p voices
+          curl -L -o voices/en_US-ryan-medium.onnx "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/en_US-ryan-medium.onnx"
+          curl -L -o voices/en_US-ryan-medium.onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/en_US-ryan-medium.onnx.json"
 
       - name: Install Playwright Chromium and OS deps
         run: |
