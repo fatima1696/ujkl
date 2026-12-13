@@ -1,0 +1,46 @@
+name: Render Explainer Video
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies (FFmpeg)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright edge-tts numpy
+
+      - name: Install Playwright Chromium and OS deps
+        run: |
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Render video
+        run: |
+          python render.py
+
+      - name: Upload rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: pigeon-explainer-video
+          path: output/pigeon_explainer.mp4
+          retention-days: 14

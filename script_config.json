@@ -1,0 +1,95 @@
+{
+  "fps": 30,
+  "width": 720,
+  "height": 1280,
+  "duration": 32.5,
+  "voice": "en-US-AndrewNeural",
+  "voice_rate": "+5%",
+  "mascot_label": "BRAIN BYTE",
+  "captions": [
+    {
+      "start": 0.1,
+      "end": 1.7,
+      "text": "At first glance, this pigeon",
+      "highlights": []
+    },
+    {
+      "start": 1.7,
+      "end": 3.0,
+      "text": "seems to jerk its head BACKWARD.",
+      "highlights": ["BACKWARD."]
+    },
+    {
+      "start": 3.0,
+      "end": 4.4,
+      "text": "Now lock onto its EYE.",
+      "highlights": ["EYE."]
+    },
+    {
+      "start": 4.4,
+      "end": 7.0,
+      "text": "For a split second, its head freezes in mid-air...",
+      "highlights": ["mid-air..."]
+    },
+    {
+      "start": 7.0,
+      "end": 9.6,
+      "text": "while the rest of its body glides forward below it.",
+      "highlights": ["body glides forward"]
+    },
+    {
+      "start": 9.6,
+      "end": 11.2,
+      "text": "Then its head snaps ahead...",
+      "highlights": ["snaps ahead..."]
+    },
+    {
+      "start": 11.2,
+      "end": 12.6,
+      "text": "and locks in place again.",
+      "highlights": ["locks in place"]
+    },
+    {
+      "start": 12.6,
+      "end": 16.5,
+      "text": "Those tiny freeze-frames keep its vision rock-steady.",
+      "highlights": ["freeze-frames", "rock-steady."]
+    },
+    {
+      "start": 16.5,
+      "end": 19.0,
+      "text": "Now place that same bird on a TREADMILL.",
+      "highlights": ["TREADMILL."]
+    },
+    {
+      "start": 19.0,
+      "end": 20.4,
+      "text": "Its feet keep stepping...",
+      "highlights": []
+    },
+    {
+      "start": 20.4,
+      "end": 22.3,
+      "text": "yet the head-bobbing VANISHES.",
+      "highlights": ["VANISHES."]
+    },
+    {
+      "start": 22.3,
+      "end": 26.0,
+      "text": "Because now, the scenery isn't rushing past its eyes.",
+      "highlights": ["isn't rushing"]
+    },
+    {
+      "start": 26.0,
+      "end": 28.0,
+      "text": "So that funny little strut...",
+      "highlights": []
+    },
+    {
+      "start": 28.0,
+      "end": 32.2,
+      "text": "Is actually nature's built-in camera stabilizer.",
+      "highlights": ["camera stabilizer."]
+    }
+  ]
+}
