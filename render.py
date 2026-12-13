@@ -1,13 +1,12 @@
 import asyncio
 import json
-import math
-import os
 import subprocess
 import wave
 from pathlib import Path
 
 import edge_tts
 import numpy as np
+from gtts import gTTS
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).parent.resolve()
@@ -15,6 +14,7 @@ CONFIG_PATH = ROOT / "script_config.json"
 TMP_DIR = ROOT / ".tmp_render"
 OUT_DIR = ROOT / "output"
 OUT_MP4 = OUT_DIR / "pigeon_explainer.mp4"
+PIPER_MODEL = ROOT / "voices" / "en_US-ryan-medium.onnx"
 
 
 def synthesize_ui_sfx(path: Path, duration: float, sample_rate: int = 48000):
@@ -33,16 +33,11 @@ def synthesize_ui_sfx(path: Path, duration: float, sample_rate: int = 48000):
         env = np.sin(np.pi * t / dur) ** 1.5
         audio[i0 : i0 + length] += (amp * env * np.sin(phase)).astype(np.float32)
 
-    # HUD lock-on chime at 3.0s
     add_tone(3.0, 0.18, 660, 1180, 0.09)
-    # Head snap whoosh-ticks
     for t_snap in [9.7, 11.2]:
         add_tone(t_snap, 0.14, 320, 920, 0.07)
-    # Schematic pop-in at 12.6s
     add_tone(12.6, 0.16, 520, 1040, 0.08)
-    # Treadmill transition at 16.5s
     add_tone(16.5, 0.22, 220, 440, 0.07)
-    # Lock-on on treadmill at 20.4s
     add_tone(20.4, 0.16, 620, 1080, 0.07)
 
     pcm = np.clip(audio * 32767.0, -32768, 32767).astype(np.int16)
@@ -51,6 +46,47 @@ def synthesize_ui_sfx(path: Path, duration: float, sample_rate: int = 48000):
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
         wf.writeframes(pcm.tobytes())
+
+
+async def synthesize_line(text: str, out_path: Path, voice: str, rate: str, use_edge: bool) -> bool:
+    """Try edge-tts first; fall back to local Piper neural TTS, then gTTS."""
+    if use_edge:
+        try:
+            comm = edge_tts.Communicate(text, voice=voice, rate=rate)
+            await comm.save(str(out_path))
+            if out_path.exists() and out_path.stat().st_size > 0:
+                return True
+        except Exception as e:
+            print(f"[TTS] edge-tts failed ({type(e).__name__}: {e}). Switching to offline Piper/gTTS fallback...", flush=True)
+
+    # Tier 2: Offline Piper neural TTS
+    if PIPER_MODEL.exists():
+        wav_tmp = out_path.with_suffix(".piper.wav")
+        proc = subprocess.run(
+            ["piper", "--model", str(PIPER_MODEL), "--output_file", str(wav_tmp)],
+            input=text.encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        if proc.returncode == 0 and wav_tmp.exists() and wav_tmp.stat().st_size > 0:
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(wav_tmp), "-af", "atempo=1.08", str(out_path)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return False
+
+    # Tier 3: gTTS fallback
+    raw_mp3 = out_path.with_suffix(".gtts.mp3")
+    gTTS(text=text, lang="en", tld="com").save(str(raw_mp3))
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(raw_mp3), "-af", "atempo=1.12", str(out_path)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return False
 
 
 async def generate_voiceover(config: dict, out_wav: Path):
@@ -64,19 +100,18 @@ async def generate_voiceover(config: dict, out_wav: Path):
     synthesize_ui_sfx(sfx_wav, duration)
 
     clip_paths = []
+    edge_ok = True
     for idx, cap in enumerate(captions):
-        mp3_path = TMP_DIR / f"line_{idx:02d}.mp3"
-        comm = edge_tts.Communicate(cap["text"], voice=voice, rate=rate)
-        await comm.save(str(mp3_path))
-        clip_paths.append((cap["start"], mp3_path))
+        clip_path = TMP_DIR / f"line_{idx:02d}.mp3"
+        edge_ok = await synthesize_line(cap["text"], clip_path, voice, rate, use_edge=edge_ok)
+        clip_paths.append((cap["start"], clip_path))
 
-    # Build FFmpeg filter_complex to delay each line to its start timestamp and mix with sfx
     inputs = ["-i", str(sfx_wav)]
     filter_parts = ["[0:a]volume=0.85[sfx]"]
     mix_labels = ["[sfx]"]
 
-    for idx, (start_sec, mp3_path) in enumerate(clip_paths, start=1):
-        inputs.extend(["-i", str(mp3_path)])
+    for idx, (start_sec, clip_path) in enumerate(clip_paths, start=1):
+        inputs.extend(["-i", str(clip_path)])
         delay_ms = max(0, int(round(start_sec * 1000)))
         label = f"a{idx}"
         filter_parts.append(f"[{idx}:a]adelay={delay_ms}|{delay_ms},volume=1.15[{label}]")
@@ -105,7 +140,6 @@ async def render_frames_to_mp4(config: dict, audio_wav: Path):
     duration = float(config["duration"])
     total_frames = int(round(fps * duration))
 
-    # Spawn FFmpeg receiving raw PNG frames over stdin
     ffmpeg_cmd = [
         "ffmpeg", "-y",
         "-f", "image2pipe",
